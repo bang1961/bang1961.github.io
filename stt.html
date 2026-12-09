@@ -17,14 +17,14 @@
   <div class="wrap">
     <b><a href="index.html" style="text-decoration:none">← 방성호 · AI Engineer</a></b>
     <div class="links">
-      <a href="#serving">서빙</a><a href="#caseA">A사</a><a href="#caseB">B사</a><a href="#caseD">D사 BMT</a><a href="#bench">상용 비교</a><a href="#ops">데이터·운영</a>
+      <a href="#serving">서빙</a><a href="#caseA">A사</a><a href="#caseB">B사</a><a href="#caseD">D사 BMT</a><a href="#bench">상용 비교</a><a href="#rerank">n-best 재순위화</a><a href="#ops">데이터·운영</a>
     </div>
   </div>
 </nav>
 <header class="band" style="padding-bottom:20px">
   <div class="wrap">
     <h1>콜센터 음성인식(STT) 고도화</h1>
-    <p class="mut" style="font-size:17px;max-width:66ch;margin-top:14px">이아이씨엔 · 2026 · 1인 수행. 이 프로젝트의 세부 과제 6건과 측정 수치입니다. 고객사명은 업종과 A·B·C·D사로 익명 처리했습니다.</p>
+    <p class="mut" style="font-size:17px;max-width:66ch;margin-top:14px">이아이씨엔 · 2026 · 1인 수행. 이 프로젝트의 세부 과제 7건과 측정 수치입니다. 고객사명은 업종과 A·B·C·D사로 익명 처리했습니다.</p>
   </div>
 </header>
 <main><section class="band" id="detail" style="padding-top:8px">
@@ -193,9 +193,44 @@
       <div class="side"><div><h4>180통화 CER 비교</h4><div data-chart="bench"></div></div></div>
     </article>
 
+    <article class="case" id="rerank">
+      <div>
+        <h3>6. 후처리와 n-best 재순위화: 교차 모델 재순위화로 CER −1.30%p</h3>
+        <div class="meta">2026.10 · 1인 수행 (n-best 추출·재순위화기 설계·평가)</div>
+        <dl>
+          <dt>문제</dt>
+          <dd>고유명사와 업종 용어 오인식을 모델을 다시 학습하지 않고 줄일 수 있는지 확인해야 했습니다. 퍼지 논리로 Whisper 전사를 고친 논문(IT2-FLS)이 출발점이었습니다.</dd>
+          <dt>접근</dt>
+          <dd><ul>
+            <li><b>상한부터 측정:</b> Qwen3-ASR 0.6B 원본과 도메인 학습 모델에서 Silero 구간 5,796개마다 beam 8 n-best를 뽑았습니다. 정답을 아는 오라클이 고를 때의 CER을 먼저 재서 개선 여지를 확인했습니다.</li>
+            <li><b>과대평가 방지:</b> 180통화를 업종별로 튜닝 90 / 평가 90으로 나누고, 임계값과 가중치는 튜닝셋에서만 정했습니다.</li>
+            <li><b>시도한 방법:</b> 자모 유사도 기반 단어장 퍼지 교정, 단일 모델 MBR 합의, 9개 피처(점수, 후보 합의, 빔 빈도, 발화 속도, 용어 일치, 길이 등) 학습 재순위화, 그리고 두 모델의 후보를 한 풀로 합친 교차 모델 재순위화.</li>
+            <li><b>버그 수정:</b> 1차 학습 재순위화는 오히려 3.40%p 나빠졌습니다. 학습 때 쓴 평균 중심화와 임계값이 추론에는 없던 것이 원인이었습니다. 2차에서는 구간 편집거리를 직접 최소화하는 좌표 하강으로 바꾸고, 1순위와 같은 가중치에서 시작해 튜닝셋에서 기준보다 나빠질 수 없게 했습니다.</li>
+            <li><b>정답 라벨 점검:</b> 여러 모델이 같은 위치에서 같은 단어를 내는 경우를 근거로 Chirp 3 정답의 고유명사 오기를 찾아 4건 고쳤습니다.</li>
+          </ul></dd>
+          <dt>결과</dt>
+          <dd>교차 모델 재순위화가 평가셋 CER을 15.44% → 14.14%로 낮췄고, 물류 업종에서는 19.20% → 17.17%였습니다. 원본 모델 기준으로는 두 모델 합집합 오라클이 줄일 수 있는 양의 54%를 실제로 얻었습니다. 단일 모델 안에서 고르는 방법과 단어장 교정은 효과가 없었습니다.</dd>
+        </dl>
+        <p class="lesson">한 모델의 n-best 후보들은 같은 곳에서 함께 틀리기 때문에 내부 합의가 힘을 못 씁니다. 가중치가 다른 두 모델이 동의할 때만 독립된 증거가 됐습니다. 다만 두 모델을 모두 돌려야 해서 추론 비용이 두 배가 됩니다.</p>
+        <ul class="tags"><li>beam search n-best</li><li>MBR</li><li>학습 재순위화</li><li>오라클 분석</li><li>자모 유사도</li></ul>
+      </div>
+      <div class="side">
+        <div><h4>방법별 평가셋 CER</h4><div data-chart="post"></div></div>
+        <div class="scroll"><table>
+          <thead><tr><th>업종 (평가 30통화씩)</th><th class="n">학습 모델 1순위</th><th class="n">교차 재순위화</th><th class="n">합집합 상한</th></tr></thead>
+          <tbody>
+            <tr><td>헬스케어</td><td class="n">11.79%</td><td class="n">11.11%</td><td class="n">7.61%</td></tr>
+            <tr><td>내부 콜센터</td><td class="n">17.77%</td><td class="n">16.15%</td><td class="n">13.21%</td></tr>
+            <tr class="hi"><td>물류</td><td class="n">19.20%</td><td class="n">17.17%</td><td class="n">14.25%</td></tr>
+            <tr><td>전체 90통화</td><td class="n">15.44%</td><td class="n">14.14%</td><td class="n">10.95%</td></tr>
+          </tbody>
+        </table></div>
+        <p class="mut" style="font-size:14px;margin:0">같은 n-best로 Silero 구간 앞뒤에 100ms 패딩을 붙이면 학습 모델 1순위 CER이 15.43% → 14.19%로 내려갔습니다. 구간 경계 처리가 후처리만큼 중요했습니다.</p>
+      </div>
+    </article>
     <article class="case" id="ops">
       <div>
-        <h3>6. 데이터 품질과 운영: 라벨링 패키지, 통화 검색, 모니터링</h3>
+        <h3>7. 데이터 품질과 운영: 라벨링 패키지, 통화 검색, 모니터링</h3>
         <div class="meta">2026.09 – 2026.12 · 1인 수행</div>
         <dl>
           <dt>라벨링 패키지 (헬스케어 C사)</dt>
@@ -204,10 +239,8 @@
           <dd>OpenSearch(nori)로 업종별 전사문을 색인하고, 자모를 소리 기준으로 묶은 “비슷한 발음” 검색과 동의어 사전을 붙였습니다. 상담 녹취를 Grafana에서 바로 찾아 들을 수 있습니다.</dd>
           <dt>모니터링과 알림</dt>
           <dd>여러 고객사의 STT·배치 서버에 node_exporter와 자체 인벤토리 지표를 붙이고, 배치 지연, 처리 누락 통화, 동시 처리 통화를 Grafana로 보이게 했습니다. 처리 누락이 생기면 메일 알림이 갑니다.</dd>
-          <dt>후처리 연구</dt>
-          <dd>n-best 후보와 업종 사전으로 오인식을 고치는 방법을 시험했습니다. n-best 상한(oracle)은 15.43% → 12.65%였지만, 사전 기반 선택은 CER을 바꾸지 못했습니다. 이 결과로 후처리보다 학습 데이터 확보를 우선하기로 했습니다.</dd>
         </dl>
-        <ul class="tags"><li>OpenSearch</li><li>Grafana · Prometheus</li><li>데이터 정제</li><li>n-best</li></ul>
+        <ul class="tags"><li>OpenSearch</li><li>Grafana · Prometheus</li><li>데이터 정제</li></ul>
       </div>
       <div class="side">
         <div class="flow" aria-label="데이터 흐름">
@@ -220,7 +253,7 @@
           <thead><tr><th>정리한 데이터</th><th class="n">규모</th></tr></thead>
           <tbody>
             <tr><td>물류사 A사 전문 전사</td><td class="n">65.5시간</td></tr>
-            <tr><td>Chirp 3 의사라벨 통화</td><td class="n">12,000건</td></tr>
+            <tr><td>Chirp 3 의사라벨 발화</td><td class="n">12,000건</td></tr>
             <tr><td>고객사 보관 음성 현황 조사</td><td class="n">2,805시간</td></tr>
             <tr><td>헬스케어 C사 청취 전사 (정제 후)</td><td class="n">2.6시간</td></tr>
             <tr><td>공공기관 B사 TTS 합성 매니페스트</td><td class="n">4.4시간</td></tr>

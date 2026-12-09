@@ -15,7 +15,7 @@
 <div id="c"></div>
 <script>
 {
-const titles={hero:'업종별 학습 전후 음성인식 오류율 (CER)',load:'L40S GPU 1장, 동시 통화별 p95 지연',curveA:'물류사 A사: 학습 데이터 양에 따른 시험셋 CER',curveB:'공공기관 B사: 실제 발화 + TTS 합성 학습 곡선 (1.7B)',bWord:'공공기관 B사: 목표 단어 시험셋 CER',bGen:'공공기관 B사: 일반 통화 회귀 확인',bench:'3개 업종 180통화 CER 비교'};
+const titles={hero:'업종별 학습 전후 음성인식 오류율 (CER)',load:'L40S GPU 1장, 동시 통화별 p95 지연',curveA:'물류사 A사: 학습 데이터 양에 따른 시험셋 CER',curveB:'공공기관 B사: 실제 발화 + TTS 합성 학습 곡선 (1.7B)',bWord:'공공기관 B사: 목표 단어 시험셋 CER',bGen:'공공기관 B사: 일반 통화 회귀 확인',bench:'3개 업종 180통화 CER 비교',post:'후처리·n-best 재순위화 방법별 CER (평가 90통화)'};
 const k=(location.hash||'#hero').slice(1);
 document.getElementById('t').textContent=titles[k]||k;
 document.getElementById('c').dataset.chart=k;

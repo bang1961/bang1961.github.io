@@ -153,3 +153,6 @@ footer{font-size:14px;color:var(--mut)}
 
 .more{display:inline-block;padding:11px 16px;border:2px solid var(--ink);border-radius:4px;font-weight:700;text-decoration:none;min-height:44px}
 .more:hover{background:var(--yel);color:#121212}
+
+.br.ora .bt span{background:repeating-linear-gradient(135deg,var(--concrete) 0 5px,transparent 5px 9px);box-shadow:0 0 0 1.5px var(--mut) inset}
+.br.ora .bl,.br.ora .bv{color:var(--mut);font-weight:400}

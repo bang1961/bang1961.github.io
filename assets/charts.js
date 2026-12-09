@@ -56,6 +56,18 @@ const CH = {
       {l: '재발화 추가 LoRA', v: 33.97, warn: 1}
     ]
   },
+  post: {
+    type: 'bars', max: 20, unit: '%', note: '3개 업종 180통화 중 평가용 90통화(3,067구간) · beam 8 n-best · 기준은 학습 모델 1순위',
+    rows: [
+      {l: '학습 모델 1순위 (기준)', v: 15.43},
+      {l: '단어장 퍼지 교정', v: 15.43},
+      {l: '단일 모델 MBR 합의', v: 15.68},
+      {l: '학습 재순위화 v1', v: 18.83, warn: 1},
+      {l: '교차 모델 재순위화', v: 14.14, hi: 1},
+      {l: '상한: 학습 모델 n-best', v: 12.65, ora: 1},
+      {l: '상한: 두 모델 n-best 합집합', v: 10.95, ora: 1}
+    ]
+  },
   bench: {
     type: 'bars', max: 25, unit: '%', note: '3개 업종 180콜 · 동일 Silero 구간 5,796개 · micro CER',
     rows: [
@@ -88,7 +100,7 @@ function dumbbell(el, c) {
 
 function bars(el, c) {
   el.innerHTML = (c.note ? `<p class="bn">${esc(c.note)}</p>` : '') + c.rows.map(r =>
-    `<div class="br${r.hi ? ' hi' : ''}${r.warn ? ' warn' : ''}"><span class="bl">${esc(r.l)}</span>
+    `<div class="br${r.hi ? ' hi' : ''}${r.warn ? ' warn' : ''}${r.ora ? ' ora' : ''}"><span class="bl">${esc(r.l)}</span>
      <span class="bt"><span style="width:${(r.v / c.max * 100).toFixed(2)}%"></span></span>
      <span class="bv">${pct(r.v)}${c.unit}</span></div>`).join('');
 }

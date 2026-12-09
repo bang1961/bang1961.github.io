@@ -59,14 +59,15 @@
             <li><b>서빙 구조 전환:</b> Silero VAD 프런트 32개와 Qwen3-ASR vLLM 3개를 GPU 1장에 올렸습니다. GPU 3종과 CPU에서 SLA(p95 3.5초) 경계를 측정하고 2026-11-24 실제 고객 통화를 전환했습니다. CPU는 NUMA별 OMP 바인딩과 TP/DP 조합을 비교해 DP2 구성을 골랐습니다.</li>
             <li><b>업종별 LoRA 학습:</b> 물류사 A사 통화 65.5시간, 공공기관 B사 인증 단어 재발화와 TTS 합성음, 증권사 D사 금융 용어로 학습했습니다. 통화 단위로 학습셋과 시험셋을 나누고, 시드 3개와 부트스트랩 신뢰구간으로 결과를 확인했습니다.</li>
             <li><b>라벨 비용 절감:</b> Google Chirp 3 의사라벨 12,000건으로 학습한 모델을 통신사 상용 STT와 같은 구간 5,796개로 비교했습니다.</li>
+            <li><b>후처리·n-best 재순위화:</b> beam 8 n-best를 뽑아 단어장 퍼지 교정, MBR 합의, 학습 재순위화를 비교했습니다. 원본과 학습 모델의 후보를 합친 교차 모델 재순위화로 CER을 15.44% → 14.14%로 낮췄습니다.</li>
             <li><b>운영:</b> OpenSearch 통화 검색(비슷한 발음 검색 포함), Grafana 서버 모니터링, 처리 누락 메일 알림을 만들었습니다.</li>
           </ul></dd>
           <dt>결과</dt>
           <dd>GPU 1장으로 320통화를 실시간 처리했습니다. 물류사 A사 CER 16.63% → 7.00%(기존 엔진 22.65%), B사 인증 단어 17.89% → 2.36%를 달성했고, 상용 STT 대비 CER은 29% 낮았습니다. 증권사 BMT에서는 기존 엔진보다 정확도가 높고 처리 속도는 13배 빨랐습니다.</dd>
         </dl>
         <p class="lesson">B사 모델은 일반 통화에서 CER이 15.07% → 33.97%로 나빠졌습니다. 이를 그대로 보고하고 용도별 모델 분리와 “일반 통화 회귀 +0.5%p 이내” 배포 기준을 제안했습니다.</p>
-        <ul class="tags"><li>Qwen3-ASR</li><li>vLLM</li><li>Silero VAD</li><li>LoRA</li><li>NUMA·DP/TP 튜닝</li><li>gRPC streaming</li><li>OpenSearch</li><li>Grafana</li></ul>
-        <p style="margin-top:18px"><a class="more" href="stt.html">세부 과제 6건과 기술 상세 보기 →</a></p>
+        <ul class="tags"><li>Qwen3-ASR</li><li>vLLM</li><li>Silero VAD</li><li>LoRA</li><li>NUMA·DP/TP 튜닝</li><li>n-best 재순위화</li><li>gRPC streaming</li><li>OpenSearch</li><li>Grafana</li></ul>
+        <p style="margin-top:18px"><a class="more" href="stt.html">세부 과제 7건과 기술 상세 보기 →</a></p>
       </div>
       <div class="side">
         <div><h4>학습 전후 CER (낮을수록 좋음)</h4><div data-chart="hero"></div></div>
