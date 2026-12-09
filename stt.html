@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>콜센터 STT 고도화</title>
+<meta name="claude:search" content="AI 엔지니어 포트폴리오의 프로젝트 상세 페이지. 콜센터 음성인식 고도화 프로젝트의 세부 과제 6건(실시간 GPU·CPU 서빙 튜닝, 업종별 LoRA 학습, BMT, 상용 STT 비교, 데이터·운영)을 문제·접근·결과와 차트, 표로 정리했다. 흰 바탕에 검은 글자와 노란 강조색의 측정 기록지 레이아웃.">
+<meta name="description" content="방성호 포트폴리오: 콜센터 음성인식(STT) 고도화 프로젝트 기술 상세">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<nav class="nav" aria-label="섹션">
+  <div class="wrap">
+    <b><a href="index.html" style="text-decoration:none">← 방성호 · AI Engineer</a></b>
+    <div class="links">
+      <a href="#serving">서빙</a><a href="#caseA">A사</a><a href="#caseB">B사</a><a href="#caseD">D사 BMT</a><a href="#bench">상용 비교</a><a href="#ops">데이터·운영</a>
+    </div>
+  </div>
+</nav>
+<header class="band" style="padding-bottom:20px">
+  <div class="wrap">
+    <h1>콜센터 음성인식(STT) 고도화</h1>
+    <p class="mut" style="font-size:17px;max-width:66ch;margin-top:14px">이아이씨엔 · 2026 · 1인 수행. 이 프로젝트의 세부 과제 6건과 측정 수치입니다. 고객사명은 업종과 A·B·C·D사로 익명 처리했습니다.</p>
+  </div>
+</header>
+<main><section class="band" id="detail" style="padding-top:8px">
+  <div class="wrap">
+    <p class="mut" style="max-width:70ch;margin:0 0 8px">모든 과제는 같은 순서로 진행했습니다. 통화 단위로 학습셋과 시험셋을 나누고, 고정 시험셋에서 측정하고, 학습에 쓰지 않은 데이터로 회귀 여부까지 확인한 뒤 배포를 판단했습니다.</p>
+
+    <article class="case" id="serving">
+      <div>
+        <h3>1. 실시간 STT 엔진 전환: GPU 1장 320통화</h3>
+        <div class="meta">2026.08 – 2026.11 · 1인 수행 (설계·부하시험·운영 전환)</div>
+        <dl>
+          <dt>문제</dt>
+          <dd>기존 엔진은 CPU 48코어에서 48통화가 한계였고, 발화를 놓치는 VAD 때문에 연속 통화에서 누락이 많았습니다. 고객사가 늘면 서버를 계속 늘려야 하는 구조였습니다.</dd>
+          <dt>접근</dt>
+          <dd><ul>
+            <li>Silero VAD로 발화 구간을 자르고 Qwen3-ASR을 vLLM으로 배치 추론하는 구조로 바꿨습니다. gRPC 스트리밍 프런트 32개가 VAD를 맡고 vLLM 3개가 GPU 1장을 나눠 씁니다.</li>
+            <li>GPU 3종(RTX PRO 6000, PRO 4000, L40S)과 CPU vLLM에서 동시 통화 수를 단계적으로 올리며 SLA(p95 3.5초)를 넘는 지점을 찾았습니다. </li>
+            <li>GPU가 없는 고객사를 위해 CPU vLLM도 튜닝했습니다. 프런트 수를 늘리는 것보다 replica 구성이 중요했고, <b>DP2(독립 replica 2개) · TP1 · KV 캐시 6 · NUMA 노드별 OMP 스레드 바인딩</b>이 가장 좋았습니다. TP2는 용량이 더 낮았고, 컨테이너 cpuset까지 NUMA 하나에 고정하면 오히려 크게 느려졌습니다.</li>
+            <li>운영 포트를 무중단에 가깝게 전환하고, 기존 컨테이너는 롤백용으로 남겼습니다.</li>
+          </ul></dd>
+          <dt>결과</dt>
+          <dd>L40S 1장에서 320통화까지 p95 3.02초 이하, 오류 0건. 2026-11-24 실제 고객 통화를 새 구조로 전환했습니다.</dd>
+        </dl>
+        <p class="lesson">300초 장시간 시험에서는 256통화에서도 프런트 메모리가 계속 늘어 호스트가 멈췄습니다. 장시간 용량의 한계는 GPU가 아니라 프런트 메모리였습니다. 원인 규명은 진행 중이며, 운영 상한을 200통화로 두고 프런트 순차 재시작 절차로 대응하고 있습니다.</p>
+        <ul class="tags"><li>Qwen3-ASR</li><li>vLLM</li><li>Silero VAD</li><li>gRPC streaming</li><li>Docker</li><li>NUMA·DP/TP 튜닝</li></ul>
+      </div>
+      <div class="side">
+        <div class="flow" aria-label="서빙 구조">
+          <div><b>통화 음성</b>양방향 8kHz 스트림</div><i>→</i>
+          <div><b>TCP 분배기</b>라운드로빈</div><i>→</i>
+          <div><b>프런트 ×32</b>Silero VAD, 100ms 패딩</div><i>→</i>
+          <div class="g"><b>vLLM ×3</b>Qwen3-ASR 1.7B · GPU 1장</div>
+        </div>
+        <div><h4>L40S 동시 통화별 지연 (50초 실시간 페이싱)</h4><div data-chart="load"></div></div>
+        <div class="scroll"><table>
+          <thead><tr><th>구성</th><th class="n">SLA 내 최대</th><th class="n">p95</th></tr></thead>
+          <tbody>
+            <tr class="hi"><td>RTX PRO 6000 · vLLM 3 · 프런트 32</td><td class="n">512통화</td><td class="n">2.78초</td></tr>
+            <tr><td>RTX PRO 4000 · vLLM 2 · 프런트 32</td><td class="n">512통화</td><td class="n">2.99초</td></tr>
+            <tr><td>L40S · vLLM 3 · 프런트 32</td><td class="n">320통화</td><td class="n">3.02초</td></tr>
+            <tr><td>CPU vLLM · DP2 · TP1</td><td class="n">56통화</td><td class="n">3.22초</td></tr>
+            <tr><td>기존 엔진 · CPU 48코어</td><td class="n">48통화</td><td class="n">—</td></tr>
+          </tbody>
+        </table></div>
+        <div><h4>CPU vLLM 튜닝 (프런트 32, SLA p95 3.5초)</h4><div class="scroll"><table>
+          <thead><tr><th>구성</th><th>측정 결과</th></tr></thead>
+          <tbody>
+            <tr class="hi"><td>DP2 · TP1 · KV 캐시 6 · NUMA별 OMP 바인딩</td><td>48통화 2.90초 · 56통화 3.22초 · 64통화 3.95초(초과)</td></tr>
+            <tr><td>TP2 (텐서 병렬 2)</td><td>32통화 2.56초 · 40통화 3.40초 · 48통화 4.56초(초과)</td></tr>
+            <tr><td>cpuset을 NUMA 0에 고정</td><td>p95 10.26초까지 악화</td></tr>
+            <tr><td>참고: 기존 엔진 신버전 · 워커 32</td><td>56통화 2.66초</td></tr>
+          </tbody>
+        </table></div><p class="mut" style="font-size:14px;margin-top:8px">OMP 바인딩만 바꾼 경우와 컨테이너 cpuset까지 고정한 경우는 결과가 정반대였습니다. 둘을 구분해 설정해야 합니다.</p></div>
+      </div>
+    </article>
+
+    <article class="case" id="caseA">
+      <div>
+        <h3>2. 물류사 A사 콜센터 도메인 학습: CER 16.63% → 7.00%</h3>
+        <div class="meta">2026.11 – 2026.12 · 1인 수행 (데이터 구축·학습·평가 설계)</div>
+        <dl>
+          <dt>문제</dt>
+          <dd>택배 문의 통화는 송장번호, 주소, 전화번호처럼 숫자가 많고 고객 쪽 음질이 나쁩니다. 기존 운영 엔진의 CER은 22.65%였습니다.</dd>
+          <dt>접근</dt>
+          <dd><ul>
+            <li>전문 전사 업체 라벨 101,699건과 음성 127,449개를 맞춰 유효 101,082발화(65.5시간)를 만들고, 통화 ID 해시로 학습·검증·시험을 80/10/10으로 나눴습니다.</li>
+            <li>Qwen3-ASR 1.7B와 0.6B에 LoRA(r8, q/v)를 데이터 25/50/100%로 학습했습니다. 시드 3개로 반복하고, 통화 단위 부트스트랩으로 95% 신뢰구간을 냈습니다.</li>
+            <li>상담원과 고객, 숫자가 있는 발화와 없는 발화로 나눠 측정했습니다. 원본 모델은 문장부호를 붙이고 라벨은 붙이지 않아서, 공백과 문장부호를 빼고 비교하도록 지표를 정했습니다.</li>
+            <li>같은 Silero 구간을 기존 운영 엔진에도 넣어 같은 조건으로 비교했습니다.</li>
+          </ul></dd>
+          <dt>결과</dt>
+          <dd>1.7B 시험셋 CER 7.00%(95% CI 6.5–7.6), 0.6B 8.55%. 숫자가 있는 발화는 40.02% → 6.08%로 가장 크게 줄었고, 시드 간 차이는 0.15%p 이내였습니다.</dd>
+        </dl>
+        <ul class="tags"><li>LoRA / PEFT</li><li>Qwen3-ASR 1.7B · 0.6B</li><li>부트스트랩 CI</li><li>학습 곡선</li></ul>
+      </div>
+      <div class="side">
+        <div><h4>학습 데이터 양에 따른 시험셋 CER (시드 3개 평균)</h4><div data-chart="curveA"></div></div>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>시험셋 CER</th><th class="n">상담원</th><th class="n">고객</th><th class="n">숫자 포함</th><th class="n">숫자 없음</th></tr></thead>
+          <tbody>
+            <tr><td>기존 운영 엔진</td><td class="n">19.94%</td><td class="n">26.28%</td><td class="n">47.72%</td><td class="n">17.45%</td></tr>
+            <tr><td>1.7B 원본</td><td class="n">15.23%</td><td class="n">18.51%</td><td class="n">40.02%</td><td class="n">11.78%</td></tr>
+            <tr class="hi"><td>1.7B LoRA 100%</td><td class="n">5.65%</td><td class="n">8.80%</td><td class="n">6.08%</td><td class="n">7.18%</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </article>
+
+    <article class="case" id="caseB">
+      <div>
+        <h3>3. 공공기관 B사 음성인증 단어 인식: 재발화와 TTS 합성 데이터</h3>
+        <div class="meta">2026.10 – 2026.11 · 1인 수행 (데이터 수집 설계·학습·폐쇄망 배포)</div>
+        <dl>
+          <dt>문제</dt>
+          <dd>전화 음성인증에서 정해진 단어 205개를 정확히 받아써야 했지만 원본 모델은 짧은 단어를 자주 틀렸습니다. 실제 녹음은 적고 서버는 폐쇄망이었습니다.</dd>
+          <dt>접근</dt>
+          <dd><ul>
+            <li>틀린 단어만 모아 직원 재발화 배정표를 만들고, Google Chirp 3 타임스탬프로 정답과 맞는 구간만 잘라 학습 클립 4,732개를 만들었습니다.</li>
+            <li>상용 TTS로 시나리오 문장, 단어, 3단어 조합을 8kHz 전화 음질로 합성했습니다. 같은 원문에서 나온 파생본은 같은 분할에만 두도록 그룹 단위로 나눴습니다.</li>
+            <li>목표 단어 시험셋과 함께, 학습에 쓰지 않은 타 업종 통화 15건으로 일반화 회귀를 매번 확인했습니다.</li>
+            <li>모델 패치와 설치 절차를 오프라인 번들로 만들어 폐쇄망 서버에 배포했습니다.</li>
+          </ul></dd>
+          <dt>결과</dt>
+          <dd>단어 시험셋 CER 17.89% → 2.36%. 실제 발화와 TTS를 함께 학습한 1.7B는 CER 11.43% → 3.42%, 완전 일치율 70.1% → 92.1%였습니다.</dd>
+        </dl>
+        <p class="lesson">대신 일반 통화 CER은 15.07% → 33.97%로 나빠졌습니다. 이 결과를 그대로 보고하고, 인증 단어 전용 모델과 일반 통화 모델을 나눠 쓰는 운영안과 “일반 통화 회귀 +0.5%p 이내” 배포 기준을 제안했습니다.</p>
+        <ul class="tags"><li>Google Chirp 3 정렬</li><li>TTS 데이터 합성</li><li>LoRA</li><li>폐쇄망 배포</li></ul>
+      </div>
+      <div class="side">
+        <div><h4>목표 단어 시험셋</h4><div data-chart="bWord"></div></div>
+        <div><h4>일반 통화 회귀 확인</h4><div data-chart="bGen"></div></div>
+        <div><h4>실제 발화 + TTS 합성, 1.7B 학습 곡선 (CER)</h4><div data-chart="curveB"></div></div>
+      </div>
+    </article>
+
+    <article class="case" id="caseD">
+      <div>
+        <h3>4. 증권사 D사 BMT: 금융 용어 LoRA와 폐쇄망 측정</h3>
+        <div class="meta">2026.09 · 1인 수행 (BMT 환경 구축·측정·보고)</div>
+        <dl>
+          <dt>문제</dt>
+          <dd>고객사 폐쇄망에서 녹취 11통화(22채널)와 TTS 문장 372개로 정확도와 속도를 기존 엔진과 비교해야 했습니다. 종목명과 금융 상품명이 많았습니다.</dd>
+          <dt>접근</dt>
+          <dd>금융 용어 데이터로 LoRA를 학습하고, 부팅부터 결과 엑셀 생성까지 한 번에 도는 폐쇄망 절차서와 스크립트를 만들었습니다. 오류는 삭제·대체·삽입으로 나눠 보고했습니다.</dd>
+          <dt>결과</dt>
+          <dd>세 데이터셋 모두에서 금융 LoRA가 가장 낮은 CER을 냈고, 처리 속도는 기존 엔진보다 약 13배 빨랐습니다. 8개 병렬 처리 시 실시간 대비 690배였습니다.</dd>
+        </dl>
+        <ul class="tags"><li>BMT</li><li>RTF 측정</li><li>폐쇄망 절차서</li></ul>
+      </div>
+      <div class="side">
+        <div class="scroll"><table>
+          <thead><tr><th>데이터셋</th><th>구성</th><th class="n">CER</th><th class="n">실시간 대비</th></tr></thead>
+          <tbody>
+            <tr><td rowspan="3">녹취 11통화</td><td>Qwen3 원본</td><td class="n">5.86%</td><td class="n">131배</td></tr>
+            <tr class="hi"><td>Qwen3 금융 LoRA</td><td class="n">4.39%</td><td class="n">127배</td></tr>
+            <tr><td>기존 운영 엔진</td><td class="n">4.45%</td><td class="n">9.9배</td></tr>
+            <tr><td rowspan="3">TTS 1차 143발화</td><td>Qwen3 원본</td><td class="n">9.93%</td><td class="n">74배</td></tr>
+            <tr class="hi"><td>Qwen3 금융 LoRA</td><td class="n">5.56%</td><td class="n">71배</td></tr>
+            <tr><td>기존 운영 엔진</td><td class="n">12.19%</td><td class="n">4.3배</td></tr>
+            <tr><td rowspan="3">TTS 2차 229발화</td><td>Qwen3 원본</td><td class="n">7.71%</td><td class="n">74배</td></tr>
+            <tr class="hi"><td>Qwen3 금융 LoRA</td><td class="n">5.05%</td><td class="n">71배</td></tr>
+            <tr><td>기존 운영 엔진</td><td class="n">10.22%</td><td class="n">4.3배</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </article>
+
+    <article class="case" id="bench">
+      <div>
+        <h3>5. 상용 STT 비교와 의사라벨 학습: 3개 업종 180통화</h3>
+        <div class="meta">2026.07 – 2026.09 · 1인 수행 (라벨 파이프라인·벤치마크 도구)</div>
+        <dl>
+          <dt>문제</dt>
+          <dd>사람 전사 라벨은 비싸고 느립니다. 라벨 없이 쌓인 통화로 학습할 수 있는지, 그 결과가 상용 STT보다 나은지 확인해야 했습니다.</dd>
+          <dt>접근</dt>
+          <dd><ul>
+            <li>Google Chirp 3로 통화 발화 12,000건에 의사라벨을 붙여 Qwen3-ASR 1.7B를 학습했습니다. 이 모델이 지금 운영 중인 모델입니다.</li>
+            <li>3개 업종 180통화에 같은 Silero 구간 5,796개를 넣고 통신사 상용 STT(WebSocket API)와 비교하는 벤치마크 도구를 만들었습니다.</li>
+            <li>어느 쪽이 이기는 통화 10건씩을 골라 삭제·삽입·대체를 색으로 표시한 대조표를 만들어, 정답지 누락 같은 라벨 문제까지 찾아냈습니다.</li>
+          </ul></dd>
+          <dt>결과</dt>
+          <dd>의사라벨로 학습한 1.7B가 micro CER 13.18%로 상용 STT 18.69%보다 29% 낮았습니다.</dd>
+        </dl>
+        <ul class="tags"><li>의사라벨링</li><li>Google Chirp 3</li><li>벤치마크 자동화</li><li>오류 정렬 리포트</li></ul>
+      </div>
+      <div class="side"><div><h4>180통화 CER 비교</h4><div data-chart="bench"></div></div></div>
+    </article>
+
+    <article class="case" id="ops">
+      <div>
+        <h3>6. 데이터 품질과 운영: 라벨링 패키지, 통화 검색, 모니터링</h3>
+        <div class="meta">2026.09 – 2026.12 · 1인 수행</div>
+        <dl>
+          <dt>라벨링 패키지 (헬스케어 C사)</dt>
+          <dd>자동 전사를 정답으로 쓰지 않도록, 통화 단위로 나눈 청취 전사 패키지(학습 6,290 / 검증 916 / 시험 868 구간)를 만들어 청취 전사를 받았습니다. 회수 후 미전사, 비음성 태그, 맞장구, 중복을 걸러 8,074구간 중 2,973구간(2.6시간)을 남겼습니다.</dd>
+          <dt>통화 검색</dt>
+          <dd>OpenSearch(nori)로 업종별 전사문을 색인하고, 자모를 소리 기준으로 묶은 “비슷한 발음” 검색과 동의어 사전을 붙였습니다. 상담 녹취를 Grafana에서 바로 찾아 들을 수 있습니다.</dd>
+          <dt>모니터링과 알림</dt>
+          <dd>여러 고객사의 STT·배치 서버에 node_exporter와 자체 인벤토리 지표를 붙이고, 배치 지연, 처리 누락 통화, 동시 처리 통화를 Grafana로 보이게 했습니다. 처리 누락이 생기면 메일 알림이 갑니다.</dd>
+          <dt>후처리 연구</dt>
+          <dd>n-best 후보와 업종 사전으로 오인식을 고치는 방법을 시험했습니다. n-best 상한(oracle)은 15.43% → 12.65%였지만, 사전 기반 선택은 CER을 바꾸지 못했습니다. 이 결과로 후처리보다 학습 데이터 확보를 우선하기로 했습니다.</dd>
+        </dl>
+        <ul class="tags"><li>OpenSearch</li><li>Grafana · Prometheus</li><li>데이터 정제</li><li>n-best</li></ul>
+      </div>
+      <div class="side">
+        <div class="flow" aria-label="데이터 흐름">
+          <div><b>통화 녹취</b>상담원·고객 분리</div><i>→</i>
+          <div><b>Silero 구간</b>100ms 패딩</div><i>→</i>
+          <div><b>라벨</b>전문 전사 또는 Chirp 3</div><i>→</i>
+          <div class="g"><b>통화 단위 분할</b>80 / 10 / 10</div>
+        </div>
+        <div class="scroll"><table>
+          <thead><tr><th>정리한 데이터</th><th class="n">규모</th></tr></thead>
+          <tbody>
+            <tr><td>물류사 A사 전문 전사</td><td class="n">65.5시간</td></tr>
+            <tr><td>Chirp 3 의사라벨 통화</td><td class="n">12,000건</td></tr>
+            <tr><td>고객사 보관 음성 현황 조사</td><td class="n">2,805시간</td></tr>
+            <tr><td>헬스케어 C사 청취 전사 (정제 후)</td><td class="n">2.6시간</td></tr>
+            <tr><td>공공기관 B사 TTS 합성 매니페스트</td><td class="n">4.4시간</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+</main>
+<footer class="band"><div class="wrap"><p><a href="index.html">← 포트폴리오로 돌아가기</a></p><p>수치는 각 실험의 결과 파일 기준입니다. © 2026 Bang Sungho</p></div></footer>
+<script src="assets/charts.js"></script>
+</body>
+</html>

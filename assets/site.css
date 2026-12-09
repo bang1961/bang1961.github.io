@@ -150,3 +150,6 @@ footer{font-size:14px;color:var(--mut)}
 .side .dbaxis{grid-template-columns:minmax(0,1fr)}
 .side .dbaxis>div:empty{display:none}
 .side .dbaxis .dbt{grid-row:auto}
+
+.more{display:inline-block;padding:11px 16px;border:2px solid var(--ink);border-radius:4px;font-weight:700;text-decoration:none;min-height:44px}
+.more:hover{background:var(--yel);color:#121212}
