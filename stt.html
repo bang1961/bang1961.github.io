@@ -57,7 +57,7 @@
             <li>운영 포트를 무중단에 가깝게 전환하고, 기존 컨테이너는 롤백용으로 남겼습니다.</li>
           </ul></dd>
           <dt>결과</dt>
-          <dd>L40S 1장에서 320통화까지 p95 3.02초 이하, 오류 0건. 2026-11-24 실제 고객 통화를 새 구조로 전환했습니다.</dd>
+          <dd>L40S 1장에서 320통화까지 p95 3.02초 이하, 오류 0건. 2026-11-24 실제 고객 통화를 새 구조로 전환했습니다. CPU 서버(Xeon Silver 4510 2소켓, 48코어)에서는 Qwen 동시 처리량을 코어당 0.5통화(24통화)에서 1.17통화(56통화, p95 3.22초)로 2.3배 높였습니다.</dd>
         </dl>
         <p class="lesson">300초 장시간 시험에서는 256통화에서도 프런트 메모리가 계속 늘어 호스트가 멈췄습니다. 장시간 용량의 한계는 GPU가 아니라 프런트 메모리였습니다. 원인 규명은 진행 중이며, 운영 상한을 200통화로 두고 프런트 순차 재시작 절차로 대응하고 있습니다.</p>
         <ul class="tags"><li>Qwen3-ASR</li><li>vLLM</li><li>Silero VAD</li><li>gRPC streaming</li><li>Docker</li><li>NUMA·DP/TP 튜닝</li></ul>
@@ -77,12 +77,14 @@
             <tr><td>RTX PRO 4000 · vLLM 2 · 프런트 32</td><td class="n">512통화</td><td class="n">2.99초</td></tr>
             <tr><td>L40S · vLLM 3 · 프런트 32</td><td class="n">320통화</td><td class="n">3.02초</td></tr>
             <tr><td>CPU vLLM · DP2 · TP1</td><td class="n">56통화</td><td class="n">3.22초</td></tr>
+            <tr><td>CPU Qwen · 튜닝 전 (코어당 0.5통화)</td><td class="n">24통화</td><td class="n">—</td></tr>
             <tr><td>기존 엔진 · CPU 48코어</td><td class="n">48통화</td><td class="n">—</td></tr>
           </tbody>
         </table></div>
         <div><h4>CPU vLLM 튜닝 (프런트 32, SLA p95 3.5초)</h4><div class="scroll"><table>
           <thead><tr><th>구성</th><th>측정 결과</th></tr></thead>
           <tbody>
+            <tr><td>튜닝 전 Qwen 구성</td><td>코어당 0.5통화 (48코어 24통화)</td></tr>
             <tr class="hi"><td>DP2 · TP1 · KV 캐시 6 · NUMA별 OMP 바인딩</td><td>48통화 2.90초 · 56통화 3.22초 · 64통화 3.95초(초과)</td></tr>
             <tr><td>TP2 (텐서 병렬 2)</td><td>32통화 2.56초 · 40통화 3.40초 · 48통화 4.56초(초과)</td></tr>
             <tr><td>cpuset을 NUMA 0에 고정</td><td>p95 10.26초까지 악화</td></tr>
