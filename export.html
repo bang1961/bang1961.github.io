@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>차트 내보내기</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/site.css">
+<style>body{padding:36px 44px}h2{font-size:28px;margin-bottom:6px}.fig{min-height:400px}</style>
+</head>
+<body>
+<h2 id="t"></h2>
+<div id="c"></div>
+<script>
+{
+const titles={hero:'업종별 학습 전후 음성인식 오류율 (CER)',load:'L40S GPU 1장, 동시 통화별 p95 지연',curveA:'물류사 A사: 학습 데이터 양에 따른 시험셋 CER',curveB:'공공기관 B사: 실제 발화 + TTS 합성 학습 곡선 (1.7B)',bWord:'공공기관 B사: 목표 단어 시험셋 CER',bGen:'공공기관 B사: 일반 통화 회귀 확인',bench:'3개 업종 180통화 CER 비교'};
+const k=(location.hash||'#hero').slice(1);
+document.getElementById('t').textContent=titles[k]||k;
+document.getElementById('c').dataset.chart=k;
+}
+</script>
+<script src="assets/charts.js"></script>
+</body>
+</html>
