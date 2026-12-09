@@ -143,3 +143,10 @@ tr.hi td{background:color-mix(in srgb,var(--yel) 30%,transparent)}
 @media(max-width:600px){.stackrow{grid-template-columns:minmax(0,1fr)}}
 footer{font-size:14px;color:var(--mut)}
 @media(prefers-reduced-motion:no-preference){.dot.after{animation:pop .5s ease-out both}@keyframes pop{from{transform:scale(.3)}to{transform:scale(1)}}}
+
+.side .dbr{grid-template-columns:minmax(0,1fr) auto}
+.side .dbv{text-align:right}
+.side .dbt{grid-column:1/-1;grid-row:2}
+.side .dbaxis{grid-template-columns:minmax(0,1fr)}
+.side .dbaxis>div:empty{display:none}
+.side .dbaxis .dbt{grid-row:auto}
